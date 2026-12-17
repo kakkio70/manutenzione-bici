@@ -60,7 +60,27 @@
 
         .header-actions {
             display: flex;
+            align-items: center;
             gap: 8px;
+        }
+
+        .sync-badge {
+            font-size: 11px;
+            font-weight: bold;
+            padding: 5px 9px;
+            border-radius: 6px;
+            background-color: #374151;
+            color: #E5E7EB;
+        }
+
+        .sync-badge.ok {
+            background-color: #065F46;
+            color: #6EE7B7;
+        }
+
+        .sync-badge.err {
+            background-color: #7F1D1D;
+            color: #FCA5A5;
         }
 
         .btn-mini {
@@ -74,7 +94,7 @@
             cursor: pointer;
         }
 
-        /* Main Layout (Responsive: impilato su mobile, affiancato su PC/Tablet) */
+        /* Main Layout */
         .app-container {
             display: grid;
             grid-template-columns: 3fr 2fr;
@@ -92,7 +112,6 @@
                 padding: 10px;
                 gap: 12px;
             }
-            /* Su mobile mettiamo prima il monitor e i pulsanti, poi il diario */
             .panel-right { order: 1; }
             .panel-left { order: 2; }
         }
@@ -409,7 +428,8 @@
 <header>
     <h1>🚲 Pianificatore Consumi & Manutenzione</h1>
     <div class="header-actions">
-        <button class="btn-mini" onclick="apriModalBackup()">💾 Backup / Importa TXT</button>
+        <span id="syncStatus" class="sync-badge">☁️ Connessione...</span>
+        <button class="btn-mini" onclick="apriModalBackup()">💾 Backup / TXT</button>
     </div>
 </header>
 
@@ -463,32 +483,46 @@
 <div id="modalBackup" class="modal-overlay">
     <div class="modal-card">
         <div class="modal-header">
-            <span>Sincronizzazione & Backup</span>
+            <span>Backup di Sicurezza & Import TXT</span>
             <button class="modal-close" onclick="chiudiModal('modalBackup')">✖</button>
         </div>
         <p style="font-size: 13px; margin: 0; color: #ddd;">
-            <strong>1. Importa i file dal PC (.txt):</strong><br>
-            Seleziona insieme <code>registro_km.txt</code>, <code>storico_note.txt</code> e <code>limiti_impostati.txt</code> della tua chiavetta USB.
+            <strong>Importa i file dal PC (.txt):</strong><br>
+            Seleziona insieme <code>registro_km.txt</code>, <code>storico_note.txt</code> e <code>limiti_impostati.txt</code>. Verranno caricati automaticamente anche sul Cloud.
         </p>
         <input type="file" id="fileImportTxt" multiple accept=".txt" style="font-size: 13px;" onchange="importaFileTxt(event)">
         
         <hr style="border-color: #444; width: 100%;">
         
         <p style="font-size: 13px; margin: 0; color: #ddd;">
-            <strong>2. Trasferisci dati tra PC e Android:</strong><br>
-            Esporta un file unico <code>backup_manutenzione.json</code> e ricaricalo sull'altro dispositivo.
+            <strong>Copia di sicurezza manuale:</strong><br>
+            Scarica o ripristina un file di backup sul dispositivo.
         </p>
         <div style="display: flex; gap: 8px;">
-            <button class="btn-save-note" style="flex:1;" onclick="esportaJson()">⬇️ Esporta Backup</button>
+            <button class="btn-save-note" style="flex:1;" onclick="esportaBackup()">⬇️ Scarica Backup</button>
             <label class="btn-add-km" style="flex:1; text-align:center; cursor:pointer;">
-                ⬆️ Carica Backup
-                <input type="file" accept=".json" style="display:none;" onchange="importaJson(event)">
+                ⬆️ Ripristina
+                <input type="file" accept=".json,.txt" style="display:none;" onchange="importaBackup(event)">
             </label>
         </div>
     </div>
 </div>
 
-<script>
+<script type="module">
+    import { initializeApp } from "https://gstatic.com";
+    import { getDatabase, ref, set, onValue } from "https://gstatic.com";
+
+    // ==========================================
+    // CONFIGURAZIONE FIREBASE REALTIME DATABASE
+    // ==========================================
+    const firebaseConfig = {
+        databaseURL: "https://firebasedatabase.app"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const dbRef = ref(db, "dati_manutenzione");
+
     // ==========================================
     // STATO E CONFIGURAZIONE DATABASE LOCALE
     // ==========================================
@@ -516,11 +550,65 @@
     let dataStraordinariaSelezionata = "";
     let interventoStraordinarioVisualizzato = "Nessuna scadenza impostata";
 
+    function aggiornaBadgeSync(stato, testo) {
+        const badge = document.getElementById("syncStatus");
+        badge.className = "sync-badge " + stato;
+        badge.textContent = testo;
+    }
+
     function salvaTutto() {
+        // 1. Salva in locale (funziona sempre anche offline)
         localStorage.setItem("mtb_limiti", JSON.stringify(limitiComponenti));
         localStorage.setItem("mtb_note", JSON.stringify(storicoNote));
         localStorage.setItem("mtb_km", JSON.stringify(registroKm));
+
+        // 2. Invia al Cloud Firebase in tempo reale
+        aggiornaBadgeSync("", "☁️ Salvataggio...");
+        set(dbRef, {
+            limiti: limitiComponenti,
+            note: storicoNote,
+            km: registroKm,
+            ultimoAggiornamento: Date.now()
+        })
+        .then(() => aggiornaBadgeSync("ok", "☁️ Sincronizzato"))
+        .catch(() => aggiornaBadgeSync("err", "⚠️ Offline (Locale)"));
     }
+
+    // Ascolto automatico in tempo reale dal Cloud
+    onValue(dbRef, (snapshot) => {
+        const datiCloud = snapshot.val();
+        if (datiCloud) {
+            if (datiCloud.limiti) limitiComponenti = { ...LIMITI_DEFAULT, ...datiCloud.limiti };
+            if (datiCloud.note) {
+                storicoNote = datiCloud.note;
+                Object.keys(LIMITI_DEFAULT).forEach(k => {
+                    if (!storicoNote[k]) storicoNote[k] = [];
+                });
+            }
+            if (datiCloud.km) registroKm = datiCloud.km;
+            else if (datiCloud.km === undefined) registroKm = [];
+
+            localStorage.setItem("mtb_limiti", JSON.stringify(limitiComponenti));
+            localStorage.setItem("mtb_note", JSON.stringify(storicoNote));
+            localStorage.setItem("mtb_km", JSON.stringify(registroKm));
+
+            selezionaComponente(componenteSelezionato);
+            if (document.getElementById("modalKm").style.display === "flex") {
+                apriModalKm();
+            }
+            aggiornaBadgeSync("ok", "☁️ Sincronizzato");
+        } else {
+            // Se il cloud è vuoto ma questo dispositivo ha dati locali, li carica subito sul cloud
+            const haDatiLocali = registroKm.length > 0 || Object.values(storicoNote).some(arr => arr.length > 0);
+            if (haDatiLocali) {
+                salvaTutto();
+            } else {
+                aggiornaBadgeSync("ok", "☁️ Cloud Pronto");
+            }
+        }
+    }, (error) => {
+        aggiornaBadgeSync("err", "⚠️ Errore Regole DB");
+    });
 
     // ==========================================
     // UTILITÀ DATE E STRINGHE
@@ -619,7 +707,7 @@
     // ==========================================
     // GESTIONE NOTE
     // ==========================================
-    function salvaAnnotazione() {
+    window.salvaAnnotazione = function() {
         const input = document.getElementById("txtNota");
         const testo = input.value.trim();
         if (!testo) {
@@ -634,9 +722,9 @@
         salvaTutto();
         input.value = "";
         selezionaComponente(componenteSelezionato);
-    }
+    };
 
-    function eliminaUltimaNota() {
+    window.eliminaUltimaNota = function() {
         const lista = storicoNote[componenteSelezionato] || [];
         if (lista.length === 0) {
             alert(`Nessuna annotazione presente per: ${componenteSelezionato}`);
@@ -672,12 +760,12 @@
 
         salvaTutto();
         selezionaComponente(componenteSelezionato);
-    }
+    };
 
     // ==========================================
     // GESTIONE KM E CAMBIO COMPONENTE
     // ==========================================
-    function registraNuovaUscita() {
+    window.registraNuovaUscita = function() {
         const inData = document.getElementById("inputDataUscita");
         const inKm = document.getElementById("inputNuoviKm");
         const dataTesto = inData.value.trim();
@@ -713,9 +801,9 @@
         inData.value = "";
         inKm.value = "";
         selezionaComponente(componenteSelezionato);
-    }
+    };
 
-    function eseguiCambioRapido() {
+    window.eseguiCambioRapido = function() {
         if (componenteSelezionato === "Km. percorsi" || componenteSelezionato === "Interventi Straordinari") return;
         const azione = componenteSelezionato.toUpperCase().includes("LAVAGGIO") ? "LAVAGGIO" : "SOSTITUZIONE";
         if (confirm(`Confermi di aver eseguito l'intervento per:\n--> ${componenteSelezionato}?`)) {
@@ -723,9 +811,9 @@
             salvaTutto();
             selezionaComponente(componenteSelezionato);
         }
-    }
+    };
 
-    function modificaAllarmeLimite() {
+    window.modificaAllarmeLimite = function() {
         const attuale = limitiComponenti[componenteSelezionato];
         const nuovo = prompt(`Modifica il limite permanente per ${componenteSelezionato}:\nValore attuale: ${attuale}`);
         if (nuovo !== null && nuovo.trim() !== "") {
@@ -740,7 +828,7 @@
             salvaTutto();
             selezionaComponente(componenteSelezionato);
         }
-    }
+    };
 
     // ==========================================
     // MOTORE DI CALCOLO E AGGIORNAMENTO GRAFICA
@@ -973,7 +1061,7 @@
     // ==========================================
     // MODALI: GESTIONE KM E IMPORT/EXPORT
     // ==========================================
-    function apriModalKm() {
+    window.apriModalKm = function() {
         ordinaRegistroKm();
         const container = document.getElementById("kmListContainer");
         container.innerHTML = "";
@@ -997,18 +1085,17 @@
             });
         }
         document.getElementById("modalKm").style.display = "flex";
-    }
+    };
 
-    function apriModalBackup() {
+    window.apriModalBackup = function() {
         document.getElementById("modalBackup").style.display = "flex";
-    }
+    };
 
-    function chiudiModal(id) {
+    window.chiudiModal = function(id) {
         document.getElementById(id).style.display = "none";
-    }
+    };
 
-    // Importazione diretta dei file TXT originali della chiavetta USB
-    function importaFileTxt(event) {
+    window.importaFileTxt = function(event) {
         const files = Array.from(event.target.files);
         if (files.length === 0) return;
 
@@ -1028,8 +1115,7 @@
                         const l = line.trim();
                         if (l.startsWith("[") && l.endsWith("]")) {
                             compCorrente = l.slice(1, -1);
-                            if (!storicoNote[compCorrente]) storicoNote[compCorrente] = [];
-                            else storicoNote[compCorrente] = [];
+                            storicoNote[compCorrente] = [];
                         } else if (l && compCorrente) {
                             storicoNote[compCorrente].push(l);
                         }
@@ -1050,30 +1136,29 @@
                     salvaTutto();
                     selezionaComponente(componenteSelezionato);
                     chiudiModal("modalBackup");
-                    alert("File TXT importati con successo!");
+                    alert("File TXT importati e sincronizzati sul Cloud!");
                 }
             };
             reader.readAsText(file, "UTF-8");
         });
-    }
+    };
 
-    // Esportazione e Importazione Backup JSON unico (PC <-> Android)
-    function esportaJson() {
+    window.esportaBackup = function() {
         const backup = {
             limiti: limitiComponenti,
             note: storicoNote,
             km: registroKm
         };
-        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "text/plain" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = `backup_manutenzione_${oggiStr().replace(/\//g, "_")}.json`;
+        a.download = `backup_manutenzione_${oggiStr().replace(/\//g, "_")}.txt`;
         a.click();
         URL.revokeObjectURL(url);
-    }
+    };
 
-    function importaJson(event) {
+    window.importaBackup = function(event) {
         const file = event.target.files[0];
         if (!file) return;
         const reader = new FileReader();
@@ -1086,13 +1171,13 @@
                 salvaTutto();
                 selezionaComponente(componenteSelezionato);
                 chiudiModal("modalBackup");
-                alert("Backup ripristinato con successo!");
+                alert("Backup ripristinato e sincronizzato sul Cloud!");
             } catch (err) {
                 alert("File di backup non valido.");
             }
         };
         reader.readAsText(file, "UTF-8");
-    }
+    };
 
     // ==========================================
     // INIZIALIZZAZIONE INTERFACCIA
