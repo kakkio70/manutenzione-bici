@@ -1171,6 +1171,37 @@ const FIREBASE_URL = "https://" + DB_HOST + "/dati_manutenzione.json"
         };
         reader.readAsText(file, "UTF-8");
     }
+    function scaricaSingoloTxt(tipo) {
+        let nomeFile = "";
+        let contenuto = "";
+
+        if (tipo === "km") {
+            ordinaRegistroKm();
+            nomeFile = "registro_km.txt";
+            contenuto = registroKm.join("\n") + "\n";
+        } else if (tipo === "note") {
+            nomeFile = "storico_note.txt";
+            for (const [comp, lista] of Object.entries(storicoNote)) {
+                contenuto += `[${comp}]\n`;
+                lista.forEach(nota => { contenuto += `${nota}\n`; });
+            }
+        } else if (tipo === "limiti") {
+            nomeFile = "limiti_impostati.txt";
+            for (const [comp, val] of Object.entries(limitiComponenti)) {
+                contenuto += `${comp} = ${val}\n`;
+            }
+        }
+
+        const blob = new Blob([contenuto], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = nomeFile;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
 
     function init() {
         const grid = document.getElementById("componentsGrid");
