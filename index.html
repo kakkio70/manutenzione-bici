@@ -40,7 +40,6 @@
             min-height: 100vh;
         }
 
-        /* Header */
         header {
             background-color: #111;
             padding: 10px 15px;
@@ -94,7 +93,6 @@
             cursor: pointer;
         }
 
-        /* Main Layout */
         .app-container {
             display: grid;
             grid-template-columns: 3fr 2fr;
@@ -136,7 +134,6 @@
             width: fit-content;
         }
 
-        /* Monitor Principale */
         .monitor-box {
             background-color: var(--green);
             color: #000;
@@ -159,7 +156,6 @@
             color: #FF0000;
         }
 
-        /* Griglia Pulsanti Componenti */
         .components-grid {
             display: grid;
             grid-template-columns: 1fr;
@@ -196,7 +192,6 @@
             transform: scale(0.98);
         }
 
-        /* Tasto Esegui Cambio */
         .btn-cambio {
             background-color: var(--purple);
             color: white;
@@ -215,7 +210,6 @@
             cursor: not-allowed;
         }
 
-        /* Barra Inserimento Km */
         .km-bar {
             display: flex;
             gap: 6px;
@@ -256,7 +250,6 @@
             cursor: pointer;
         }
 
-        /* Pulsante Nero Limite Allarme */
         .btn-alarm {
             background-color: #000;
             color: white;
@@ -269,7 +262,6 @@
             line-height: 1.3;
         }
 
-        /* Sezione Sinistra: Note e Diario */
         textarea.note-input {
             width: 100%;
             height: 70px;
@@ -354,7 +346,6 @@
             text-decoration: underline;
         }
 
-        /* Modali */
         .modal-overlay {
             display: none;
             position: fixed;
@@ -428,13 +419,12 @@
 <header>
     <h1>🚲 Pianificatore Consumi & Manutenzione</h1>
     <div class="header-actions">
-        <span id="syncStatus" class="sync-badge">☁️ Connessione...</span>
+        <span id="syncStatus" class="sync-badge" onclick="scaricaDaCloud()" style="cursor:pointer;" title="Tocca per aggiornare dal Cloud">☁️ Sincronizzo...</span>
         <button class="btn-mini" onclick="apriModalBackup()">💾 Backup / TXT</button>
     </div>
 </header>
 
 <div class="app-container">
-    <!-- SEZIONE SINISTRA: ANNOTAZIONI E DIARIO -->
     <div class="panel panel-left">
         <span class="badge-title">Annotazioni</span>
         <textarea id="txtNota" class="note-input" placeholder="Scrivi qui una nota (es. Sostituzione pastiglie, o GG/MM/AAAA - Testo)..."></textarea>
@@ -448,7 +438,6 @@
         <div id="diarioBox" class="diario-box"></div>
     </div>
 
-    <!-- SEZIONE DESTRA: MONITOR E COMPONENTI -->
     <div class="panel panel-right">
         <div id="monitorBox" class="monitor-box"></div>
 
@@ -467,7 +456,6 @@
     </div>
 </div>
 
-<!-- MODAL GESTIONE USCITE KM -->
 <div id="modalKm" class="modal-overlay">
     <div class="modal-card">
         <div class="modal-header">
@@ -479,7 +467,6 @@
     </div>
 </div>
 
-<!-- MODAL BACKUP E IMPORTAZIONE TXT -->
 <div id="modalBackup" class="modal-overlay">
     <div class="modal-card">
         <div class="modal-header">
@@ -508,24 +495,9 @@
     </div>
 </div>
 
-<script type="module">
-    import { initializeApp } from "https://gstatic.com";
-    import { getDatabase, ref, set, onValue } from "https://gstatic.com";
+<script>
+    const FIREBASE_URL = "https://firebasedatabase.app";
 
-    // ==========================================
-    // CONFIGURAZIONE FIREBASE REALTIME DATABASE
-    // ==========================================
-    const firebaseConfig = {
-        databaseURL: "https://firebasedatabase.app"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const db = getDatabase(app);
-    const dbRef = ref(db, "dati_manutenzione");
-
-    // ==========================================
-    // STATO E CONFIGURAZIONE DATABASE LOCALE
-    // ==========================================
     const LIMITI_DEFAULT = {
         "Km. percorsi": "N/D",
         "Pastiglie freni anteriori": "850 km.",
@@ -541,6 +513,7 @@
     let limitiComponenti = JSON.parse(localStorage.getItem("mtb_limiti")) || { ...LIMITI_DEFAULT };
     let storicoNote = JSON.parse(localStorage.getItem("mtb_note")) || {};
     let registroKm = JSON.parse(localStorage.getItem("mtb_km")) || [];
+    let ultimoTimestampLocale = parseInt(localStorage.getItem("mtb_ts")) || 0;
 
     Object.keys(LIMITI_DEFAULT).forEach(k => {
         if (!storicoNote[k]) storicoNote[k] = [];
@@ -552,67 +525,86 @@
 
     function aggiornaBadgeSync(stato, testo) {
         const badge = document.getElementById("syncStatus");
+        if (!badge) return;
         badge.className = "sync-badge " + stato;
         badge.textContent = testo;
     }
 
-    function salvaTutto() {
-        // 1. Salva in locale (funziona sempre anche offline)
+    async function salvaTutto() {
+        ultimoTimestampLocale = Date.now();
         localStorage.setItem("mtb_limiti", JSON.stringify(limitiComponenti));
         localStorage.setItem("mtb_note", JSON.stringify(storicoNote));
         localStorage.setItem("mtb_km", JSON.stringify(registroKm));
+        localStorage.setItem("mtb_ts", String(ultimoTimestampLocale));
 
-        // 2. Invia al Cloud Firebase in tempo reale
         aggiornaBadgeSync("", "☁️ Salvataggio...");
-        set(dbRef, {
-            limiti: limitiComponenti,
-            note: storicoNote,
-            km: registroKm,
-            ultimoAggiornamento: Date.now()
-        })
-        .then(() => aggiornaBadgeSync("ok", "☁️ Sincronizzato"))
-        .catch(() => aggiornaBadgeSync("err", "⚠️ Offline (Locale)"));
+        try {
+            const res = await fetch(FIREBASE_URL, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    limiti: limitiComponenti,
+                    note: storicoNote,
+                    km: registroKm,
+                    ts: ultimoTimestampLocale
+                })
+            });
+            if (res.ok) {
+                aggiornaBadgeSync("ok", "☁️ Sincronizzato");
+            } else {
+                aggiornaBadgeSync("err", "⚠️ Errore DB (" + res.status + ")");
+            }
+        } catch (e) {
+            aggiornaBadgeSync("err", "⚠️ Offline (Locale)");
+        }
     }
 
-    // Ascolto automatico in tempo reale dal Cloud
-    onValue(dbRef, (snapshot) => {
-        const datiCloud = snapshot.val();
-        if (datiCloud) {
-            if (datiCloud.limiti) limitiComponenti = { ...LIMITI_DEFAULT, ...datiCloud.limiti };
-            if (datiCloud.note) {
-                storicoNote = datiCloud.note;
-                Object.keys(LIMITI_DEFAULT).forEach(k => {
-                    if (!storicoNote[k]) storicoNote[k] = [];
-                });
+    async function scaricaDaCloud(silenzioso = false) {
+        if (!silenzioso) aggiornaBadgeSync("", "☁️ Aggiorno...");
+        try {
+            const res = await fetch(FIREBASE_URL + "?t=" + Date.now());
+            if (!res.ok) {
+                aggiornaBadgeSync("err", "⚠️ Errore DB (" + res.status + ")");
+                return;
             }
-            if (datiCloud.km) registroKm = datiCloud.km;
-            else if (datiCloud.km === undefined) registroKm = [];
+            const datiCloud = await res.json();
+            if (datiCloud) {
+                const tsCloud = datiCloud.ts || 0;
+                if (tsCloud > ultimoTimestampLocale || !silenzioso) {
+                    if (datiCloud.limiti) limitiComponenti = { ...LIMITI_DEFAULT, ...datiCloud.limiti };
+                    if (datiCloud.note) {
+                        storicoNote = datiCloud.note;
+                        Object.keys(LIMITI_DEFAULT).forEach(k => {
+                            if (!storicoNote[k]) storicoNote[k] = [];
+                        });
+                    }
+                    registroKm = Array.isArray(datiCloud.km) ? datiCloud.km : [];
+                    ultimoTimestampLocale = tsCloud;
 
-            localStorage.setItem("mtb_limiti", JSON.stringify(limitiComponenti));
-            localStorage.setItem("mtb_note", JSON.stringify(storicoNote));
-            localStorage.setItem("mtb_km", JSON.stringify(registroKm));
+                    localStorage.setItem("mtb_limiti", JSON.stringify(limitiComponenti));
+                    localStorage.setItem("mtb_note", JSON.stringify(storicoNote));
+                    localStorage.setItem("mtb_km", JSON.stringify(registroKm));
+                    localStorage.setItem("mtb_ts", String(ultimoTimestampLocale));
 
-            selezionaComponente(componenteSelezionato);
-            if (document.getElementById("modalKm").style.display === "flex") {
-                apriModalKm();
-            }
-            aggiornaBadgeSync("ok", "☁️ Sincronizzato");
-        } else {
-            // Se il cloud è vuoto ma questo dispositivo ha dati locali, li carica subito sul cloud
-            const haDatiLocali = registroKm.length > 0 || Object.values(storicoNote).some(arr => arr.length > 0);
-            if (haDatiLocali) {
-                salvaTutto();
+                    selezionaComponente(componenteSelezionato);
+                    if (document.getElementById("modalKm").style.display === "flex") {
+                        apriModalKm();
+                    }
+                }
+                aggiornaBadgeSync("ok", "☁️ Sincronizzato");
             } else {
-                aggiornaBadgeSync("ok", "☁️ Cloud Pronto");
+                const haDatiLocali = registroKm.length > 0 || Object.values(storicoNote).some(arr => arr.length > 0);
+                if (haDatiLocali) {
+                    await salvaTutto();
+                } else {
+                    aggiornaBadgeSync("ok", "☁️ Cloud Pronto");
+                }
             }
+        } catch (e) {
+            aggiornaBadgeSync("err", "⚠️ Offline (Locale)");
         }
-    }, (error) => {
-        aggiornaBadgeSync("err", "⚠️ Errore Regole DB");
-    });
+    }
 
-    // ==========================================
-    // UTILITÀ DATE E STRINGHE
-    // ==========================================
     function oggiStr() {
         const d = new Date();
         const gg = String(d.getDate()).padStart(2, '0');
@@ -636,9 +628,6 @@
         return t;
     }
 
-    // ==========================================
-    // AUTOMAZIONE CAMBIO ANNO (CAPODANNO)
-    // ==========================================
     function controllaEArchiviaAnnoPassato() {
         const annoCorrente = new Date().getFullYear();
         const usciteVecchie = {};
@@ -704,10 +693,7 @@
         registroKm = [...reali.map(x => x.testo), ...storici];
     }
 
-    // ==========================================
-    // GESTIONE NOTE
-    // ==========================================
-    window.salvaAnnotazione = function() {
+    function salvaAnnotazione() {
         const input = document.getElementById("txtNota");
         const testo = input.value.trim();
         if (!testo) {
@@ -722,9 +708,9 @@
         salvaTutto();
         input.value = "";
         selezionaComponente(componenteSelezionato);
-    };
+    }
 
-    window.eliminaUltimaNota = function() {
+    function eliminaUltimaNota() {
         const lista = storicoNote[componenteSelezionato] || [];
         if (lista.length === 0) {
             alert(`Nessuna annotazione presente per: ${componenteSelezionato}`);
@@ -760,12 +746,9 @@
 
         salvaTutto();
         selezionaComponente(componenteSelezionato);
-    };
+    }
 
-    // ==========================================
-    // GESTIONE KM E CAMBIO COMPONENTE
-    // ==========================================
-    window.registraNuovaUscita = function() {
+    function registraNuovaUscita() {
         const inData = document.getElementById("inputDataUscita");
         const inKm = document.getElementById("inputNuoviKm");
         const dataTesto = inData.value.trim();
@@ -801,9 +784,9 @@
         inData.value = "";
         inKm.value = "";
         selezionaComponente(componenteSelezionato);
-    };
+    }
 
-    window.eseguiCambioRapido = function() {
+    function eseguiCambioRapido() {
         if (componenteSelezionato === "Km. percorsi" || componenteSelezionato === "Interventi Straordinari") return;
         const azione = componenteSelezionato.toUpperCase().includes("LAVAGGIO") ? "LAVAGGIO" : "SOSTITUZIONE";
         if (confirm(`Confermi di aver eseguito l'intervento per:\n--> ${componenteSelezionato}?`)) {
@@ -811,9 +794,9 @@
             salvaTutto();
             selezionaComponente(componenteSelezionato);
         }
-    };
+    }
 
-    window.modificaAllarmeLimite = function() {
+    function modificaAllarmeLimite() {
         const attuale = limitiComponenti[componenteSelezionato];
         const nuovo = prompt(`Modifica il limite permanente per ${componenteSelezionato}:\nValore attuale: ${attuale}`);
         if (nuovo !== null && nuovo.trim() !== "") {
@@ -828,11 +811,8 @@
             salvaTutto();
             selezionaComponente(componenteSelezionato);
         }
-    };
+    }
 
-    // ==========================================
-    // MOTORE DI CALCOLO E AGGIORNAMENTO GRAFICA
-    // ==========================================
     function ricalcolaStatistiche(nome) {
         ordinaRegistroKm();
 
@@ -1058,10 +1038,7 @@
         });
     }
 
-    // ==========================================
-    // MODALI: GESTIONE KM E IMPORT/EXPORT
-    // ==========================================
-    window.apriModalKm = function() {
+    function apriModalKm() {
         ordinaRegistroKm();
         const container = document.getElementById("kmListContainer");
         container.innerHTML = "";
@@ -1085,17 +1062,17 @@
             });
         }
         document.getElementById("modalKm").style.display = "flex";
-    };
+    }
 
-    window.apriModalBackup = function() {
+    function apriModalBackup() {
         document.getElementById("modalBackup").style.display = "flex";
-    };
+    }
 
-    window.chiudiModal = function(id) {
+    function chiudiModal(id) {
         document.getElementById(id).style.display = "none";
-    };
+    }
 
-    window.importaFileTxt = function(event) {
+    function importaFileTxt(event) {
         const files = Array.from(event.target.files);
         if (files.length === 0) return;
 
@@ -1141,9 +1118,9 @@
             };
             reader.readAsText(file, "UTF-8");
         });
-    };
+    }
 
-    window.esportaBackup = function() {
+    function esportaBackup() {
         const backup = {
             limiti: limitiComponenti,
             note: storicoNote,
@@ -1156,9 +1133,9 @@
         a.download = `backup_manutenzione_${oggiStr().replace(/\//g, "_")}.txt`;
         a.click();
         URL.revokeObjectURL(url);
-    };
+    }
 
-    window.importaBackup = function(event) {
+    function importaBackup(event) {
         const file = event.target.files[0];
         if (!file) return;
         const reader = new FileReader();
@@ -1177,11 +1154,8 @@
             }
         };
         reader.readAsText(file, "UTF-8");
-    };
+    }
 
-    // ==========================================
-    // INIZIALIZZAZIONE INTERFACCIA
-    // ==========================================
     function init() {
         const grid = document.getElementById("componentsGrid");
         Object.keys(limitiComponenti).forEach(comp => {
@@ -1195,6 +1169,10 @@
 
         controllaEArchiviaAnnoPassato();
         selezionaComponente("Km. percorsi");
+
+        // Sincronizzazione automatica dal Cloud all'avvio e ogni 15 secondi
+        scaricaDaCloud(true);
+        setInterval(() => scaricaDaCloud(true), 15000);
     }
 
     init();
