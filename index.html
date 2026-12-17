@@ -530,7 +530,6 @@ const FIREBASE_URL = "https://" + DB_HOST + "/dati_manutenzione.json"
         badge.className = "sync-badge " + stato;
         badge.textContent = testo;
     }
-
     async function salvaTutto() {
         ultimoTimestampLocale = Date.now();
         localStorage.setItem("mtb_limiti", JSON.stringify(limitiComponenti));
@@ -540,13 +539,16 @@ const FIREBASE_URL = "https://" + DB_HOST + "/dati_manutenzione.json"
 
         aggiornaBadgeSync("", "☁️ Salvataggio...");
         try {
+            const pacchettoSicuro = JSON.stringify({
+                limiti: limitiComponenti,
+                note: storicoNote,
+                km: registroKm
+            });
             const res = await fetch(FIREBASE_URL, {
                 method: "PUT",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    limiti: limitiComponenti,
-                    note: storicoNote,
-                    km: registroKm,
+                    payload: pacchettoSicuro,
                     ts: ultimoTimestampLocale
                 })
             });
@@ -569,17 +571,18 @@ const FIREBASE_URL = "https://" + DB_HOST + "/dati_manutenzione.json"
                 return;
             }
             const datiCloud = await res.json();
-            if (datiCloud) {
+            if (datiCloud && datiCloud.payload) {
                 const tsCloud = datiCloud.ts || 0;
                 if (tsCloud > ultimoTimestampLocale || !silenzioso) {
-                    if (datiCloud.limiti) limitiComponenti = { ...LIMITI_DEFAULT, ...datiCloud.limiti };
-                    if (datiCloud.note) {
-                        storicoNote = datiCloud.note;
+                    const decodificato = JSON.parse(datiCloud.payload);
+                    if (decodificato.limiti) limitiComponenti = { ...LIMITI_DEFAULT, ...decodificato.limiti };
+                    if (decodificato.note) {
+                        storicoNote = decodificato.note;
                         Object.keys(LIMITI_DEFAULT).forEach(k => {
                             if (!storicoNote[k]) storicoNote[k] = [];
                         });
                     }
-                    registroKm = Array.isArray(datiCloud.km) ? datiCloud.km : [];
+                    registroKm = Array.isArray(decodificato.km) ? decodificato.km : [];
                     ultimoTimestampLocale = tsCloud;
 
                     localStorage.setItem("mtb_limiti", JSON.stringify(limitiComponenti));
@@ -605,6 +608,7 @@ const FIREBASE_URL = "https://" + DB_HOST + "/dati_manutenzione.json"
             aggiornaBadgeSync("err", "⚠️ Offline (Locale)");
         }
     }
+
 
     function oggiStr() {
         const d = new Date();
