@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1e1e1e">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Pianificatore Consumi e Manutenzione - Pro</title>
+    <style>
+        :root {
+            --bg-main: #1a1a1a;
+            --bg-panel: #2b2b2b;
+            --bg-input: #1f1f1f;
+            --yellow: #E6C64C;
+            --yellow-active: #C29E1B;
+            --green: #76E476;
+            --red: #FF4D4D;
+            --gray-monitor: #A0A0A0;
+            --yellow-monitor: #FFFF00;
+            --purple: #7C3AED;
+            --blue: #3B82F6;
+            --emerald: #10B981;
+            --border-blue: #2563EB;
+            --text-light: #F3F4F6;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-main);
+            color: var(--text-light);
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* Header */
+        header {
+            background-color: #111;
+            padding: 10px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #333;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        header h1 {
+            font-size: 15px;
+            margin: 0;
+            color: #fff;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-mini {
+            background-color: #374151;
+            color: white;
+            border: none;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        /* Main Layout (Responsive: impilato su mobile, affiancato su PC/Tablet) */
+        .app-container {
+            display: grid;
+            grid-template-columns: 3fr 2fr;
+            gap: 15px;
+            padding: 15px;
+            flex: 1;
+            max-width: 1400px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        @media (max-width: 850px) {
+            .app-container {
+                grid-template-columns: 1fr;
+                padding: 10px;
+                gap: 12px;
+            }
+            /* Su mobile mettiamo prima il monitor e i pulsanti, poi il diario */
+            .panel-right { order: 1; }
+            .panel-left { order: 2; }
+        }
+
+        .panel {
+            background-color: var(--bg-panel);
+            border-radius: 12px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .badge-title {
+            background-color: var(--yellow);
+            color: #000;
+            font-weight: bold;
+            font-size: 12px;
+            padding: 5px 14px;
+            border-radius: 6px;
+            display: inline-block;
+            width: fit-content;
+        }
+
+        /* Monitor Principale */
+        .monitor-box {
+            background-color: var(--green);
+            color: #000;
+            border-radius: 15px;
+            min-height: 150px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            font-weight: bold;
+            font-size: 16px;
+            line-height: 1.4;
+            transition: background-color 0.2s;
+            word-break: break-word;
+        }
+
+        .monitor-red-date {
+            color: #FF0000;
+        }
+
+        /* Griglia Pulsanti Componenti */
+        .components-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 6px;
+        }
+
+        @media (max-width: 850px) {
+            .components-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+            .components-grid button:first-child {
+                grid-column: span 2;
+            }
+        }
+
+        .btn-comp {
+            background-color: var(--yellow);
+            color: #000;
+            border: none;
+            border-radius: 10px;
+            padding: 9px 10px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s, background-color 0.2s;
+        }
+
+        .btn-comp.active {
+            background-color: var(--yellow-active);
+            box-shadow: inset 0 0 0 2px #000;
+        }
+
+        .btn-comp:active {
+            transform: scale(0.98);
+        }
+
+        /* Tasto Esegui Cambio */
+        .btn-cambio {
+            background-color: var(--purple);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            padding: 11px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 4px;
+        }
+
+        .btn-cambio:disabled {
+            background-color: #6B7280;
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* Barra Inserimento Km */
+        .km-bar {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .km-bar input {
+            background-color: var(--bg-input);
+            border: 1px solid #4B5563;
+            color: white;
+            padding: 8px;
+            border-radius: 6px;
+            font-size: 13px;
+        }
+
+        .input-data { flex: 1.2; min-width: 95px; }
+        .input-km { flex: 0.8; min-width: 65px; }
+
+        .btn-add-km {
+            background-color: var(--emerald);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .btn-manage-km {
+            background-color: #4B5563;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        /* Pulsante Nero Limite Allarme */
+        .btn-alarm {
+            background-color: #000;
+            color: white;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            line-height: 1.3;
+        }
+
+        /* Sezione Sinistra: Note e Diario */
+        textarea.note-input {
+            width: 100%;
+            height: 70px;
+            background-color: var(--bg-input);
+            color: white;
+            border: 2px solid var(--border-blue);
+            border-radius: 8px;
+            padding: 8px;
+            font-size: 14px;
+            resize: vertical;
+        }
+
+        .note-actions {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .btn-del-note {
+            background-color: #EF4444;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .btn-save-note {
+            background-color: var(--blue);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 8px 14px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .diario-box {
+            background-color: #1f1f1f;
+            border: 2px solid var(--border-blue);
+            border-radius: 8px;
+            padding: 12px;
+            flex: 1;
+            min-height: 280px;
+            max-height: 500px;
+            overflow-y: auto;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .diario-header {
+            font-weight: bold;
+            border-bottom: 2px solid #3A3A3C;
+            padding-bottom: 6px;
+            margin-bottom: 8px;
+            color: #fff;
+        }
+
+        .diario-item {
+            padding: 6px 4px;
+            border-bottom: 1px solid #3A3A3C;
+            display: flex;
+            gap: 8px;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+
+        .diario-item.selected {
+            background-color: #3A3A3C;
+        }
+
+        .diario-date {
+            color: #FF453A;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .diario-item.selected .diario-date {
+            text-decoration: underline;
+        }
+
+        /* Modali */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.75);
+            z-index: 100;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+        }
+
+        .modal-card {
+            background: var(--bg-panel);
+            border-radius: 12px;
+            padding: 20px;
+            width: 100%;
+            max-width: 450px;
+            max-height: 85vh;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            border: 1px solid #444;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            font-size: 16px;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: #aaa;
+            font-size: 20px;
+            cursor: pointer;
+        }
+
+        .km-list {
+            overflow-y: auto;
+            max-height: 300px;
+            border: 1px solid #444;
+            border-radius: 6px;
+            background: #1f1f1f;
+        }
+
+        .km-list-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            border-bottom: 1px solid #333;
+            font-size: 13px;
+        }
+
+        .btn-trash {
+            background: #EF4444;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 4px 8px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>🚲 Pianificatore Consumi & Manutenzione</h1>
+    <div class="header-actions">
+        <button class="btn-mini" onclick="apriModalBackup()">💾 Backup / Importa TXT</button>
+    </div>
+</header>
+
+<div class="app-container">
+    <!-- SEZIONE SINISTRA: ANNOTAZIONI E DIARIO -->
+    <div class="panel panel-left">
+        <span class="badge-title">Annotazioni</span>
+        <textarea id="txtNota" class="note-input" placeholder="Scrivi qui una nota (es. Sostituzione pastiglie, o GG/MM/AAAA - Testo)..."></textarea>
+        
+        <div class="note-actions">
+            <button class="btn-del-note" onclick="eliminaUltimaNota()">Elimina Ultima Nota</button>
+            <button class="btn-save-note" onclick="salvaAnnotazione()">Salva Annotazione</button>
+        </div>
+
+        <span class="badge-title" style="margin-top: 6px;">Calendario / Storico</span>
+        <div id="diarioBox" class="diario-box"></div>
+    </div>
+
+    <!-- SEZIONE DESTRA: MONITOR E COMPONENTI -->
+    <div class="panel panel-right">
+        <div id="monitorBox" class="monitor-box"></div>
+
+        <div id="componentsGrid" class="components-grid"></div>
+
+        <button id="btnCambio" class="btn-cambio" onclick="eseguiCambioRapido()">⚡ ESEGUI CAMBIO COMPONENTE</button>
+
+        <div class="km-bar">
+            <input type="text" id="inputDataUscita" class="input-data" placeholder="Data (opz.)">
+            <input type="text" id="inputNuoviKm" class="input-km" placeholder="Km" inputmode="decimal">
+            <button class="btn-add-km" onclick="registraNuovaUscita()">+ Uscita</button>
+            <button class="btn-manage-km" onclick="apriModalKm()">⚙️ Uscite</button>
+        </div>
+
+        <button id="btnAllarme" class="btn-alarm" onclick="modificaAllarmeLimite()"></button>
+    </div>
+</div>
+
+<!-- MODAL GESTIONE USCITE KM -->
+<div id="modalKm" class="modal-overlay">
+    <div class="modal-card">
+        <div class="modal-header">
+            <span>Gestione Registro Uscite</span>
+            <button class="modal-close" onclick="chiudiModal('modalKm')">✖</button>
+        </div>
+        <div style="font-size: 12px; color: #ccc;">Elenco uscite registrate (tocca il cestino per eliminare):</div>
+        <div id="kmListContainer" class="km-list"></div>
+    </div>
+</div>
+
+<!-- MODAL BACKUP E IMPORTAZIONE TXT -->
+<div id="modalBackup" class="modal-overlay">
+    <div class="modal-card">
+        <div class="modal-header">
+            <span>Sincronizzazione & Backup</span>
+            <button class="modal-close" onclick="chiudiModal('modalBackup')">✖</button>
+        </div>
+        <p style="font-size: 13px; margin: 0; color: #ddd;">
+            <strong>1. Importa i file dal PC (.txt):</strong><br>
+            Seleziona insieme <code>registro_km.txt</code>, <code>storico_note.txt</code> e <code>limiti_impostati.txt</code> della tua chiavetta USB.
+        </p>
+        <input type="file" id="fileImportTxt" multiple accept=".txt" style="font-size: 13px;" onchange="importaFileTxt(event)">
+        
+        <hr style="border-color: #444; width: 100%;">
+        
+        <p style="font-size: 13px; margin: 0; color: #ddd;">
+            <strong>2. Trasferisci dati tra PC e Android:</strong><br>
+            Esporta un file unico <code>backup_manutenzione.json</code> e ricaricalo sull'altro dispositivo.
+        </p>
+        <div style="display: flex; gap: 8px;">
+            <button class="btn-save-note" style="flex:1;" onclick="esportaJson()">⬇️ Esporta Backup</button>
+            <label class="btn-add-km" style="flex:1; text-align:center; cursor:pointer;">
+                ⬆️ Carica Backup
+                <input type="file" accept=".json" style="display:none;" onchange="importaJson(event)">
+            </label>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // STATO E CONFIGURAZIONE DATABASE LOCALE
+    // ==========================================
+    const LIMITI_DEFAULT = {
+        "Km. percorsi": "N/D",
+        "Pastiglie freni anteriori": "850 km.",
+        "Pastiglie freni posteriori": "500 km.",
+        "Copertone Anteriore": "1800 km.",
+        "Copertone Posteriore": "1000 km.",
+        "Rabbocco liquido Anteriore": "75 gg.",
+        "Rabbocco liquido Posteriore": "75 gg.",
+        "Lavaggio/Lubrificazione": "30 gg.",
+        "Interventi Straordinari": "N/D"
+    };
+
+    let limitiComponenti = JSON.parse(localStorage.getItem("mtb_limiti")) || { ...LIMITI_DEFAULT };
+    let storicoNote = JSON.parse(localStorage.getItem("mtb_note")) || {};
+    let registroKm = JSON.parse(localStorage.getItem("mtb_km")) || [];
+
+    Object.keys(LIMITI_DEFAULT).forEach(k => {
+        if (!storicoNote[k]) storicoNote[k] = [];
+    });
+
+    let componenteSelezionato = "Km. percorsi";
+    let dataStraordinariaSelezionata = "";
+    let interventoStraordinarioVisualizzato = "Nessuna scadenza impostata";
+
+    function salvaTutto() {
+        localStorage.setItem("mtb_limiti", JSON.stringify(limitiComponenti));
+        localStorage.setItem("mtb_note", JSON.stringify(storicoNote));
+        localStorage.setItem("mtb_km", JSON.stringify(registroKm));
+    }
+
+    // ==========================================
+    // UTILITÀ DATE E STRINGHE
+    // ==========================================
+    function oggiStr() {
+        const d = new Date();
+        const gg = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const aaaa = d.getFullYear();
+        return `${gg}/${mm}/${aaaa}`;
+    }
+
+    function parseDataIt(str) {
+        const m = str.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+        if (!m) return null;
+        const d = new Date(parseInt(m[3]), parseInt(m[2]) - 1, parseInt(m[1]));
+        if (d.getFullYear() !== parseInt(m[3]) || d.getMonth() !== parseInt(m[2]) - 1) return null;
+        return d;
+    }
+
+    function testoInterventoPulito(testo) {
+        let t = testo.trim();
+        if (t.startsWith("-")) t = t.substring(1).trim();
+        if (t.startsWith(":")) t = t.substring(1).trim();
+        return t;
+    }
+
+    // ==========================================
+    // AUTOMAZIONE CAMBIO ANNO (CAPODANNO)
+    // ==========================================
+    function controllaEArchiviaAnnoPassato() {
+        const annoCorrente = new Date().getFullYear();
+        const usciteVecchie = {};
+        const nuovoRegistro = [];
+
+        registroKm.forEach(riga => {
+            if (riga.toUpperCase().startsWith("STORICO")) {
+                nuovoRegistro.push(riga);
+                return;
+            }
+            const mData = riga.match(/(\d{2}\/\d{2}\/(\d{4}))/);
+            if (mData) {
+                const annoUscita = parseInt(mData[2]);
+                if (annoUscita < annoCorrente) {
+                    if (!usciteVecchie[annoUscita]) usciteVecchie[annoUscita] = { km: 0, uscite: 0 };
+                    const senzaData = riga.replace(mData[1], "");
+                    const mKm = senzaData.replace(",", ".").match(/(\d+(?:\.\d+)?)/);
+                    if (mKm) {
+                        usciteVecchie[annoUscita].km += parseFloat(mKm[1]);
+                        usciteVecchie[annoUscita].uscite += 1;
+                    }
+                } else {
+                    nuovoRegistro.push(riga);
+                }
+            } else {
+                nuovoRegistro.push(riga);
+            }
+        });
+
+        const anniTrovati = Object.keys(usciteVecchie);
+        if (anniTrovati.length > 0) {
+            anniTrovati.forEach(anno => {
+                const kmTot = Math.round(usciteVecchie[anno].km * 10) / 10;
+                const numUsc = usciteVecchie[anno].uscite;
+                nuovoRegistro.push(`STORICO RIEPILOGO ANNO ${anno} - Totale ${kmTot} km. - ${numUsc} uscite`);
+            });
+            registroKm = nuovoRegistro;
+            ordinaRegistroKm();
+            salvaTutto();
+            alert(`SISTEMA AUTOMATICO: Rilevato passaggio al nuovo anno!\nI dati degli anni passati sono stati consolidati nello storico per il ${annoCorrente}.`);
+        }
+    }
+
+    function ordinaRegistroKm() {
+        const reali = [];
+        const storici = [];
+
+        registroKm.forEach(r => {
+            const pulita = r.trim();
+            if (!pulita) return;
+            if (pulita.toUpperCase().startsWith("STORICO")) {
+                storici.push(pulita);
+                return;
+            }
+            const mData = pulita.match(/(\d{2}\/\d{2}\/\d{4})/);
+            if (mData) {
+                const dt = parseDataIt(mData[1]);
+                if (dt) reali.push({ dt, testo: pulita });
+            }
+        });
+
+        reali.sort((a, b) => a.dt - b.dt);
+        registroKm = [...reali.map(x => x.testo), ...storici];
+    }
+
+    // ==========================================
+    // GESTIONE NOTE
+    // ==========================================
+    function salvaAnnotazione() {
+        const input = document.getElementById("txtNota");
+        const testo = input.value.trim();
+        if (!testo) {
+            alert("Digita del testo prima di salvare.");
+            return;
+        }
+        const mData = testo.match(/^(\d{2}\/\d{2}\/\d{4})/);
+        const rigaCompleta = mData ? testo : `${oggiStr()} - ${testo}`;
+
+        if (!storicoNote[componenteSelezionato]) storicoNote[componenteSelezionato] = [];
+        storicoNote[componenteSelezionato].push(rigaCompleta);
+        salvaTutto();
+        input.value = "";
+        selezionaComponente(componenteSelezionato);
+    }
+
+    function eliminaUltimaNota() {
+        const lista = storicoNote[componenteSelezionato] || [];
+        if (lista.length === 0) {
+            alert(`Nessuna annotazione presente per: ${componenteSelezionato}`);
+            return;
+        }
+        if (!confirm(`Vuoi eliminare l'ultima nota di ${componenteSelezionato}?`)) return;
+
+        const conData = [];
+        lista.forEach(nota => {
+            const m = nota.match(/(\d{2}\/\d{2}\/\d{4})/);
+            if (m) {
+                const dt = parseDataIt(m[1]);
+                if (dt) conData.push({ dt, nota });
+            }
+        });
+
+        if (conData.length > 0) {
+            conData.sort((a, b) => a.dt - b.dt);
+            const ultima = conData[conData.length - 1].nota;
+            const idx = lista.indexOf(ultima);
+            if (idx > -1) lista.splice(idx, 1);
+
+            if (componenteSelezionato === "Interventi Straordinari") {
+                const pulita = ultima.includes(" - ") ? ultima.split(" - ").slice(1).join(" - ").trim() : ultima;
+                if (interventoStraordinarioVisualizzato === pulita) {
+                    dataStraordinariaSelezionata = "";
+                    interventoStraordinarioVisualizzato = "Nessuna scadenza impostata";
+                }
+            }
+        } else {
+            lista.pop();
+        }
+
+        salvaTutto();
+        selezionaComponente(componenteSelezionato);
+    }
+
+    // ==========================================
+    // GESTIONE KM E CAMBIO COMPONENTE
+    // ==========================================
+    function registraNuovaUscita() {
+        const inData = document.getElementById("inputDataUscita");
+        const inKm = document.getElementById("inputNuoviKm");
+        const dataTesto = inData.value.trim();
+        const kmTesto = inKm.value.trim();
+
+        if (!kmTesto) {
+            alert("Inserisci i km prima di salvare.");
+            return;
+        }
+
+        if (dataTesto.toUpperCase() === "STORICO" || kmTesto.toUpperCase().startsWith("STORICO")) {
+            const completo = kmTesto.toUpperCase().startsWith("STORICO") ? kmTesto : `STORICO ${kmTesto}`;
+            registroKm.push(completo.replace(/\s+/g, " "));
+            ordinaRegistroKm();
+            salvaTutto();
+            inData.value = "";
+            inKm.value = "";
+            selezionaComponente(componenteSelezionato);
+            alert("Bilancio annuale storico inserito!");
+            return;
+        }
+
+        const kmVal = parseFloat(kmTesto.replace(",", "."));
+        if (isNaN(kmVal)) {
+            alert("Inserisci un numero di chilometri valido.");
+            return;
+        }
+
+        const dataRiga = (dataTesto && /^\d{2}\/\d{2}\/\d{4}$/.test(dataTesto)) ? dataTesto : oggiStr();
+        registroKm.push(`${dataRiga} - ${kmVal}`);
+        ordinaRegistroKm();
+        salvaTutto();
+        inData.value = "";
+        inKm.value = "";
+        selezionaComponente(componenteSelezionato);
+    }
+
+    function eseguiCambioRapido() {
+        if (componenteSelezionato === "Km. percorsi" || componenteSelezionato === "Interventi Straordinari") return;
+        const azione = componenteSelezionato.toUpperCase().includes("LAVAGGIO") ? "LAVAGGIO" : "SOSTITUZIONE";
+        if (confirm(`Confermi di aver eseguito l'intervento per:\n--> ${componenteSelezionato}?`)) {
+            storicoNote[componenteSelezionato].push(`${oggiStr()} - ${azione} eseguito tramite pannello rapido.`);
+            salvaTutto();
+            selezionaComponente(componenteSelezionato);
+        }
+    }
+
+    function modificaAllarmeLimite() {
+        const attuale = limitiComponenti[componenteSelezionato];
+        const nuovo = prompt(`Modifica il limite permanente per ${componenteSelezionato}:\nValore attuale: ${attuale}`);
+        if (nuovo !== null && nuovo.trim() !== "") {
+            const pulito = nuovo.trim();
+            if (componenteSelezionato.toUpperCase().includes("LIQUIDO") || componenteSelezionato.toUpperCase().includes("LAVAGGIO")) {
+                limitiComponenti[componenteSelezionato] = `${pulito} gg.`;
+            } else if (componenteSelezionato.toUpperCase().includes("KM") || componenteSelezionato.toUpperCase().includes("INTERVENTI")) {
+                limitiComponenti[componenteSelezionato] = "N/D";
+            } else {
+                limitiComponenti[componenteSelezionato] = `${pulito} km.`;
+            }
+            salvaTutto();
+            selezionaComponente(componenteSelezionato);
+        }
+    }
+
+    // ==========================================
+    // MOTORE DI CALCOLO E AGGIORNAMENTO GRAFICA
+    // ==========================================
+    function ricalcolaStatistiche(nome) {
+        ordinaRegistroKm();
+
+        if (nome === "Km. percorsi" || nome === "Interventi Straordinari") {
+            let kmTot = 0;
+            let uscite = 0;
+            registroKm.forEach(riga => {
+                if (riga.toUpperCase().startsWith("STORICO")) return;
+                const mData = riga.match(/(\d{2}\/\d{2}\/\d{4})/);
+                if (mData) {
+                    const senzaData = riga.replace(mData[1], "");
+                    const mKm = senzaData.replace(",", ".").match(/(\d+(?:\.\d+)?)/);
+                    if (mKm) {
+                        kmTot += parseFloat(mKm[1]);
+                        uscite++;
+                    }
+                }
+            });
+            return { kmTot: Math.round(kmTot * 10) / 10, uscite, ggTrascorsi: 0, trovata: true };
+        }
+
+        const note = storicoNote[nome] || [];
+        const conData = [];
+        note.forEach(n => {
+            const m = n.match(/(\d{2}\/\d{2}\/\d{4})/);
+            if (m) {
+                const dt = parseDataIt(m[1]);
+                if (dt) conData.push({ dt, nota: n });
+            }
+        });
+        conData.sort((a, b) => a.dt - b.dt);
+
+        let dataSost = null;
+        for (let i = conData.length - 1; i >= 0; i--) {
+            const up = conData[i].nota.toUpperCase();
+            if (up.includes("SOSTITUZIONE") || (up.includes("LAVAGGIO") && nome.toUpperCase().includes("LAVAGGIO"))) {
+                dataSost = conData[i].dt;
+                break;
+            }
+        }
+
+        if (!dataSost) return { kmTot: 0, uscite: 0, ggTrascorsi: 0, trovata: false };
+
+        let kmTot = 0;
+        let uscite = 0;
+        registroKm.forEach(riga => {
+            if (riga.toUpperCase().startsWith("STORICO")) return;
+            const mData = riga.match(/(\d{2}\/\d{2}\/\d{4})/);
+            if (mData) {
+                const dtRiga = parseDataIt(mData[1]);
+                if (dtRiga && dtRiga >= dataSost) {
+                    const senzaData = riga.replace(mData[1], "");
+                    const mKm = senzaData.replace(",", ".").match(/(\d+(?:\.\d+)?)/);
+                    if (mKm) {
+                        kmTot += parseFloat(mKm[1]);
+                        uscite++;
+                    }
+                }
+            }
+        });
+
+        const oggi = new Date();
+        oggi.setHours(0,0,0,0);
+        const ggTrascorsi = Math.floor((oggi - dataSost) / (1000 * 60 * 60 * 24));
+
+        return { kmTot: Math.round(kmTot * 10) / 10, uscite, ggTrascorsi, trovata: true };
+    }
+
+    function selezionaComponente(nome) {
+        componenteSelezionato = nome;
+
+        document.querySelectorAll(".btn-comp").forEach(btn => {
+            btn.classList.toggle("active", btn.dataset.comp === nome);
+        });
+
+        const btnCambio = document.getElementById("btnCambio");
+        const btnAllarme = document.getElementById("btnAllarme");
+
+        if (nome === "Km. percorsi") {
+            btnCambio.disabled = true;
+            btnAllarme.innerHTML = "Km. percorsi<br>(N/D)";
+        } else if (nome === "Interventi Straordinari") {
+            btnCambio.disabled = true;
+            btnAllarme.innerHTML = "Interventi Straordinari<br>(Senza Scadenza)";
+        } else {
+            btnCambio.disabled = false;
+            btnAllarme.innerHTML = `${nome}<br>(${limitiComponenti[nome]})`;
+        }
+
+        const stats = ricalcolaStatistiche(nome);
+        aggiornaMonitor(nome, limitiComponenti[nome], stats);
+        aggiornaDiario(nome);
+    }
+
+    function aggiornaMonitor(nome, limiteStr, stats) {
+        const box = document.getElementById("monitorBox");
+        const anno = new Date().getFullYear();
+
+        if (nome === "Km. percorsi") {
+            box.style.backgroundColor = "var(--green)";
+            box.style.color = "#000";
+            box.innerHTML = `CHILOMETRAGGIO TOTALE ${anno}<br>${stats.kmTot} km. - ${stats.uscite} uscite totali`;
+            return;
+        }
+
+        if (nome === "Interventi Straordinari") {
+            box.style.backgroundColor = "var(--yellow-monitor)";
+            box.style.color = "#000";
+            if (dataStraordinariaSelezionata) {
+                const pulito = testoInterventoPulito(interventoStraordinarioVisualizzato);
+                box.innerHTML = `MANUTENZIONI<br><span><span class="monitor-red-date">${dataStraordinariaSelezionata}</span> - ${pulito}</span>`;
+            } else {
+                box.innerHTML = `MANUTENZIONI<br>${interventoStraordinarioVisualizzato}`;
+            }
+            return;
+        }
+
+        if (!stats.trovata) {
+            box.style.backgroundColor = "var(--gray-monitor)";
+            box.style.color = "#000";
+            box.innerHTML = `${nome.toUpperCase()}<br><span style="font-size:13px; font-weight:normal;">Nessuna registrazione rilevata nello storico.<br>Scrivi una nota con 'Sostituzione' o 'Lavaggio'.</span>`;
+            return;
+        }
+
+        const mLim = String(limiteStr).match(/(\d+)/);
+        const limiteNum = mLim ? parseFloat(mLim[1]) : 0;
+
+        let isScaduto = false;
+        let htmlTesto = "";
+
+        if (nome.toUpperCase().includes("LIQUIDO") || nome.toUpperCase().includes("LAVAGGIO") || String(limiteStr).toUpperCase().includes("GG.")) {
+            const ggResidui = Math.floor(limiteNum - stats.ggTrascorsi);
+            isScaduto = ggResidui < 0;
+            if (isScaduto) {
+                htmlTesto = `${nome.toUpperCase()}<br>STATO: SCADUTO DA ${Math.abs(ggResidui)} gg.!<br><span style="font-size:13px;">Esegui la manutenzione il prima possibile</span>`;
+            } else {
+                htmlTesto = `${nome.toUpperCase()}<br>STATO: REGOLARE<br><span style="font-size:14px;">Autonomia residua: ${ggResidui} gg. (${stats.uscite} uscite effettuate)</span>`;
+            }
+        } else {
+            const kmResidui = Math.round((limiteNum - stats.kmTot) * 10) / 10;
+            isScaduto = kmResidui < 0;
+            if (isScaduto) {
+                htmlTesto = `${nome.toUpperCase()}<br>STATO: DA CAMBIARE! FUORI DI ${Math.abs(kmResidui)} km.<br><span style="font-size:13px;">${stats.uscite} uscite fatte dal cambio</span>`;
+            } else {
+                htmlTesto = `${nome.toUpperCase()}<br>STATO: REGOLARE<br><span style="font-size:14px;">Rimangono: ${kmResidui} km. (${stats.uscite} uscite effettuate)</span>`;
+            }
+        }
+
+        if (isScaduto) {
+            box.style.backgroundColor = "var(--red)";
+            box.style.color = "#fff";
+        } else {
+            box.style.backgroundColor = "var(--green)";
+            box.style.color = "#000";
+        }
+        box.innerHTML = htmlTesto;
+    }
+
+    function aggiornaDiario(nome) {
+        const box = document.getElementById("diarioBox");
+        box.innerHTML = `<div class="diario-header">DIARIO ANNOTAZIONI PER: ${nome.toUpperCase()}</div>`;
+
+        if (nome === "Km. percorsi") {
+            let trovato = false;
+            registroKm.forEach(riga => {
+                if (riga.toUpperCase().startsWith("STORICO")) {
+                    trovato = true;
+                    const riepilogo = riga.substring(7).trim();
+                    const mAnno = riepilogo.match(/(\d{4})/);
+                    if (mAnno) {
+                        const anno = mAnno[1];
+                        let resto = riepilogo.replace(anno, "").trim();
+                        if (resto.startsWith("-")) resto = resto.substring(1).trim();
+                        box.innerHTML += `
+                            <div class="diario-item" style="cursor:default;">
+                                <span class="diario-date">• RIEPILOGO ANNO ${anno}</span>
+                                <span>${resto}</span>
+                            </div>`;
+                    } else {
+                        box.innerHTML += `<div class="diario-item" style="cursor:default;"><span>• ${riepilogo}</span></div>`;
+                    }
+                }
+            });
+            if (!trovato) {
+                box.innerHTML += `<div style="color:#aaa;">Nessun bilancio annuale registrato.<br>Scrivi 'STORICO' nel campo Data per aggiungere anni passati.</div>`;
+            }
+            return;
+        }
+
+        const note = storicoNote[nome] || [];
+        const conData = [];
+        note.forEach(n => {
+            const m = n.match(/(\d{2}\/\d{2}\/\d{4})/);
+            if (m) {
+                const dt = parseDataIt(m[1]);
+                if (dt) conData.push({ dt, nota: n, dataStr: m[1] });
+            }
+        });
+        conData.sort((a, b) => a.dt - b.dt);
+
+        if (conData.length === 0) {
+            box.innerHTML += `<div style="color:#aaa;">Nessuna annotazione registrata per questo elemento.</div>`;
+            return;
+        }
+
+        conData.forEach(item => {
+            const testoPulito = testoInterventoPulito(item.nota.replace(item.dataStr, ""));
+            const isSelected = (nome === "Interventi Straordinari" && item.dataStr === dataStraordinariaSelezionata && testoPulito === interventoStraordinarioVisualizzato);
+
+            const div = document.createElement("div");
+            div.className = "diario-item" + (isSelected ? " selected" : "");
+            div.innerHTML = `<span class="diario-date">• ${item.dataStr}</span><span>${testoPulito}</span>`;
+
+            if (nome === "Interventi Straordinari") {
+                div.onclick = () => {
+                    dataStraordinariaSelezionata = item.dataStr;
+                    interventoStraordinarioVisualizzato = testoPulito;
+                    aggiornaMonitor(nome, "N/D", {});
+                    aggiornaDiario(nome);
+                };
+            }
+            box.appendChild(div);
+        });
+    }
+
+    // ==========================================
+    // MODALI: GESTIONE KM E IMPORT/EXPORT
+    // ==========================================
+    function apriModalKm() {
+        ordinaRegistroKm();
+        const container = document.getElementById("kmListContainer");
+        container.innerHTML = "";
+
+        if (registroKm.length === 0) {
+            container.innerHTML = `<div style="padding:12px; color:#aaa;">Nessuna uscita registrata.</div>`;
+        } else {
+            registroKm.forEach((riga, index) => {
+                const row = document.createElement("div");
+                row.className = "km-list-item";
+                row.innerHTML = `<span>${riga}</span><button class="btn-trash">🗑️</button>`;
+                row.querySelector("button").onclick = () => {
+                    if (confirm(`Vuoi eliminare la riga:\n${riga}?`)) {
+                        registroKm.splice(index, 1);
+                        salvaTutto();
+                        apriModalKm();
+                        selezionaComponente(componenteSelezionato);
+                    }
+                };
+                container.appendChild(row);
+            });
+        }
+        document.getElementById("modalKm").style.display = "flex";
+    }
+
+    function apriModalBackup() {
+        document.getElementById("modalBackup").style.display = "flex";
+    }
+
+    function chiudiModal(id) {
+        document.getElementById(id).style.display = "none";
+    }
+
+    // Importazione diretta dei file TXT originali della chiavetta USB
+    function importaFileTxt(event) {
+        const files = Array.from(event.target.files);
+        if (files.length === 0) return;
+
+        let letti = 0;
+        files.forEach(file => {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const contenuto = e.target.result;
+                const nome = file.name.toLowerCase();
+
+                if (nome.includes("registro_km")) {
+                    registroKm = contenuto.split(/\r?\n/).map(l => l.trim()).filter(l => l !== "");
+                    ordinaRegistroKm();
+                } else if (nome.includes("storico_note")) {
+                    let compCorrente = null;
+                    contenuto.split(/\r?\n/).forEach(line => {
+                        const l = line.trim();
+                        if (l.startsWith("[") && l.endsWith("]")) {
+                            compCorrente = l.slice(1, -1);
+                            if (!storicoNote[compCorrente]) storicoNote[compCorrente] = [];
+                            else storicoNote[compCorrente] = [];
+                        } else if (l && compCorrente) {
+                            storicoNote[compCorrente].push(l);
+                        }
+                    });
+                } else if (nome.includes("limiti")) {
+                    contenuto.split(/\r?\n/).forEach(line => {
+                        if (line.includes(" = ")) {
+                            const [comp, val] = line.split(" = ");
+                            if (limitiComponenti[comp.trim()] !== undefined) {
+                                limitiComponenti[comp.trim()] = val.trim();
+                            }
+                        }
+                    });
+                }
+
+                letti++;
+                if (letti === files.length) {
+                    salvaTutto();
+                    selezionaComponente(componenteSelezionato);
+                    chiudiModal("modalBackup");
+                    alert("File TXT importati con successo!");
+                }
+            };
+            reader.readAsText(file, "UTF-8");
+        });
+    }
+
+    // Esportazione e Importazione Backup JSON unico (PC <-> Android)
+    function esportaJson() {
+        const backup = {
+            limiti: limitiComponenti,
+            note: storicoNote,
+            km: registroKm
+        };
+        const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `backup_manutenzione_${oggiStr().replace(/\//g, "_")}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+
+    function importaJson(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const dati = JSON.parse(e.target.result);
+                if (dati.limiti) limitiComponenti = dati.limiti;
+                if (dati.note) storicoNote = dati.note;
+                if (dati.km) registroKm = dati.km;
+                salvaTutto();
+                selezionaComponente(componenteSelezionato);
+                chiudiModal("modalBackup");
+                alert("Backup ripristinato con successo!");
+            } catch (err) {
+                alert("File di backup non valido.");
+            }
+        };
+        reader.readAsText(file, "UTF-8");
+    }
+
+    // ==========================================
+    // INIZIALIZZAZIONE INTERFACCIA
+    // ==========================================
+    function init() {
+        const grid = document.getElementById("componentsGrid");
+        Object.keys(limitiComponenti).forEach(comp => {
+            const btn = document.createElement("button");
+            btn.className = "btn-comp";
+            btn.textContent = comp;
+            btn.dataset.comp = comp;
+            btn.onclick = () => selezionaComponente(comp);
+            grid.appendChild(btn);
+        });
+
+        controllaEArchiviaAnnoPassato();
+        selezionaComponente("Km. percorsi");
+    }
+
+    init();
+</script>
+</body>
+</html>
