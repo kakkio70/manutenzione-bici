@@ -5,6 +5,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#1e1e1e">
     <meta name="mobile-web-app-capable" content="yes">
+        <link id="app-icon" rel="icon" type="image/png">
+    <link id="apple-icon" rel="apple-touch-icon">
+    <script>
+      (function() {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#1a1a1a';
+        ctx.beginPath();
+        ctx.roundRect(0, 0, 512, 512, 110);
+        ctx.fill();
+        ctx.strokeStyle = '#E6C64C';
+        ctx.lineWidth = 22;
+        ctx.strokeRect(18, 18, 476, 476);
+        ctx.font = '270px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🚲', 256, 275);
+        const url = c.toDataURL('image/png');
+        document.getElementById('app-icon').href = url;
+        document.getElementById('apple-icon').href = url;
+      })();
+    </script>
+
     <title>Pianificatore Consumi e Manutenzione - Pro</title>
     <style>
         :root {
